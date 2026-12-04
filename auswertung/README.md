@@ -1,20 +1,20 @@
 # Ausbildungsmarkt Region Stuttgart - Auswertung
 
-Stand: **2026-12-03** · automatisch erzeugt von `scripts/auswertung.py` aus `daten/betriebe.json`
+Stand: **2026-12-04** · automatisch erzeugt von `scripts/auswertung.py` aus `daten/betriebe.json`
 und `daten/laeufe.jsonl`. Nur Betriebe in Baden-Württemberg (Region Stuttgart).
 
 ## Auf einen Blick
 
 | Kennzahl | Wert |
 |---|---:|
-| Betriebe im Bestand | 4.174 |
-| davon mit aktueller Anzeige | 3.409 |
-| davon **ohne aktuelle Anzeige** (Initiativbewerbung) | 765 |
-| aktive Angebote (Betrieb × Beruf) | 5.474 |
-| verschiedene Berufe mit aktiver Anzeige | 320 |
-| Angebote mit Beginn schon erreicht (sofort/Restplätze) | 490 |
-| Angebote für Beginn 2027 | 4.965 |
-| Betriebe mit Anzeige: 2026-09-28 → 2026-12-03 | 2.771 → 3.409 (+638) |
+| Betriebe im Bestand | 4.201 |
+| davon mit aktueller Anzeige | 3.434 |
+| davon **ohne aktuelle Anzeige** (Initiativbewerbung) | 767 |
+| aktive Angebote (Betrieb × Beruf) | 5.493 |
+| verschiedene Berufe mit aktiver Anzeige | 324 |
+| Angebote mit Beginn schon erreicht (sofort/Restplätze) | 487 |
+| Angebote für Beginn 2027 | 4.987 |
+| Betriebe mit Anzeige: 2026-09-28 → 2026-12-04 | 2.771 → 3.434 (+663) |
 
 ## Zu- und Abgänge der letzten vollen Wochen
 
