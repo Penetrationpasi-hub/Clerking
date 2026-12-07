@@ -1,12 +1,12 @@
 {
-  "datum": "2026-12-06",
-  "gefundeneStellen": 21472,
-  "eindeutigeStellen": 6487,
-  "aktiveBetriebe": 3443,
-  "aktiveAngebote": 5505,
+  "datum": "2026-12-07",
+  "gefundeneStellen": 21345,
+  "eindeutigeStellen": 6444,
+  "aktiveBetriebe": 3433,
+  "aktiveAngebote": 5479,
   "betriebeVorher": 4418,
-  "betriebeNachher": 4418,
-  "neueBetriebe": 0,
-  "neueBerufe": 0,
-  "neueAnzeigen": 1
+  "betriebeNachher": 4428,
+  "neueBetriebe": 10,
+  "neueBerufe": 3,
+  "neueAnzeigen": 15
 }
