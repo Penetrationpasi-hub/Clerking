@@ -193,3 +193,92 @@ test('eintrittAusRohdaten findet den Beginn unter verschiedenen Feldnamen', asyn
   assert.equal(eintrittAusRohdaten({ titel: 'x', aktuelleVeroeffentlichungsdatum: '2026-10-01' }), null);
   assert.equal(eintrittAusRohdaten(null), null);
 });
+
+/** Simuliert die BA: `seiten[n]` ist die Trefferliste von Seite n, `fehlerAb` lässt ab dieser Seite jede Anfrage scheitern. */
+function baMitSeiten({ seiten, gesamt, fehlerAb = Infinity, status = 400 }) {
+  return async (url) => {
+    const seite = Number(new URL(url).searchParams.get('page'));
+    if (seite >= fehlerAb) return { ok: false, status, json: async () => ({}) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ stellenangebote: seiten[seite] ?? [], maxErgebnisse: gesamt }),
+    };
+  };
+}
+
+const vollSeite = (praefix, n = 2) => Array.from({ length: n }, (_, i) => ({ firma: `${praefix}${i}` }));
+
+test('ein Fehler auf einer späteren Seite behält die Seiten davor', async () => {
+  const meldungen = [];
+  const ergebnis = await holeAlleSeiten({
+    wo: 'Stuttgart',
+    groesse: 2,
+    pauseMs: 0,
+    maxSeiten: 10,
+    protokoll: (zeile) => meldungen.push(zeile),
+    fetchImpl: baMitSeiten({ seiten: { 1: vollSeite('A'), 2: vollSeite('B') }, gesamt: 9, fehlerAb: 3 }),
+  });
+
+  assert.equal(ergebnis.stellen.length, 4, 'die 4 Stellen von Seite 1 und 2 gehen nicht verloren');
+  assert.equal(ergebnis.vollstaendig, false);
+  assert.match(ergebnis.grund, /Fehler auf Seite 3/);
+  assert.ok(meldungen.some((z) => z.includes('UNVOLLSTÄNDIG: 4 von 9')));
+});
+
+test('ein Fehler auf Seite 1 wird weitergereicht', async () => {
+  await assert.rejects(
+    holeAlleSeiten({
+      wo: 'Stuttgart',
+      pauseMs: 0,
+      fetchImpl: baMitSeiten({ seiten: {}, gesamt: 0, fehlerAb: 1 }),
+    }),
+  );
+});
+
+test('warnt, wenn das Seitenlimit vor der gemeldeten Gesamtzahl erreicht ist', async () => {
+  const meldungen = [];
+  const ergebnis = await holeAlleSeiten({
+    wo: 'Stuttgart',
+    groesse: 2,
+    pauseMs: 0,
+    maxSeiten: 2,
+    protokoll: (zeile) => meldungen.push(zeile),
+    fetchImpl: baMitSeiten({ seiten: { 1: vollSeite('A'), 2: vollSeite('B'), 3: vollSeite('C') }, gesamt: 6 }),
+  });
+
+  assert.equal(ergebnis.stellen.length, 4);
+  assert.equal(ergebnis.vollstaendig, false);
+  assert.match(ergebnis.grund, /Seitenlimit maxSeiten=2/);
+  assert.ok(meldungen.some((z) => z.includes('UNVOLLSTÄNDIG: 4 von 6')));
+});
+
+test('warnt, wenn die BA vor der Gesamtzahl keine Treffer mehr liefert', async () => {
+  const ergebnis = await holeAlleSeiten({
+    wo: 'Stuttgart',
+    groesse: 2,
+    pauseMs: 0,
+    maxSeiten: 10,
+    fetchImpl: baMitSeiten({ seiten: { 1: vollSeite('A'), 2: vollSeite('B') }, gesamt: 9 }),
+  });
+
+  assert.equal(ergebnis.stellen.length, 4);
+  assert.equal(ergebnis.vollstaendig, false);
+  assert.match(ergebnis.grund, /keine weiteren Treffer/);
+});
+
+test('eine vollständige Suche meldet keine Warnung', async () => {
+  const meldungen = [];
+  const ergebnis = await holeAlleSeiten({
+    wo: 'Göppingen',
+    groesse: 2,
+    pauseMs: 0,
+    maxSeiten: 2,
+    protokoll: (zeile) => meldungen.push(zeile),
+    fetchImpl: baMitSeiten({ seiten: { 1: vollSeite('A'), 2: vollSeite('B') }, gesamt: 4 }),
+  });
+
+  assert.equal(ergebnis.vollstaendig, true);
+  assert.equal(ergebnis.grund, null);
+  assert.ok(!meldungen.some((z) => z.includes('UNVOLLSTÄNDIG')));
+});
