@@ -227,14 +227,38 @@ export async function holeSeite({
  * die Kennzeichnung aus. Der zweite Durchgang läuft bewusst NACH der
  * Seiten-Schleife — würde schon pro Seite gefiltert, wäre eine Seite wegen
  * weniger Treffer unvollständig und die Suche würde zu früh enden.
+ *
+ * Bricht eine spätere Seite mit einem Fehler ab, bleiben die schon geholten
+ * Seiten erhalten — sonst kostet ein Aussetzer auf Seite 41 alle 4000
+ * Treffer davor. Nur ein Fehler auf Seite 1 wird weitergereicht.
+ *
+ * Kommt die Suche nicht bis zum Ende (Seitenlimit erreicht, Fehler, oder die
+ * BA liefert vor der gemeldeten Gesamtzahl keine Treffer mehr), steht das als
+ * Warnung im Protokoll und `vollstaendig` ist `false`.
+ *
+ * @returns {Promise<{stellen: any[], gesamt: number, abgeholt: number,
+ *   vollstaendig: boolean, grund: string|null}>}
  */
 export async function holeAlleSeiten(optionen) {
   const { maxSeiten = 40, pauseMs = 400, groesse = 100, protokoll = () => {} } = optionen;
   const alle = [];
   let gesamt = 0;
+  /** Warum die Suche vor der gemeldeten Gesamtzahl endete — oder null. */
+  let grund = null;
+  let letzteSeite = 0;
 
   for (let seite = 1; seite <= maxSeiten; seite += 1) {
-    const { stellen, gesamt: summe, suchmodus, bereinigterOrt } = await holeSeite({ ...optionen, seite, groesse });
+    let antwort;
+    try {
+      antwort = await holeSeite({ ...optionen, seite, groesse });
+    } catch (fehler) {
+      if (seite === 1) throw fehler;
+      protokoll(`    ! Seite ${seite} fehlgeschlagen (${fehler.message}) - die ${alle.length} Stellen davor bleiben erhalten`);
+      grund = `Fehler auf Seite ${seite}`;
+      break;
+    }
+    const { stellen, gesamt: summe, suchmodus, bereinigterOrt } = antwort;
+    letzteSeite = seite;
     gesamt = summe;
     if (seite === 1 && suchmodus === 'UNGUELTIG') {
       protokoll(`    ! Ort "${optionen.wo}" wird von der BA nicht erkannt - Schreibweise in konfig.json prüfen (Umlaute statt ae/oe/ue)`);
@@ -253,13 +277,31 @@ export async function holeAlleSeiten(optionen) {
     if (seite < maxSeiten) await warte(pauseMs);
   }
 
+  const abgeholt = alle.length;
+  if (!grund && abgeholt < gesamt) {
+    if (letzteSeite === maxSeiten && abgeholt === maxSeiten * groesse) {
+      grund = `Seitenlimit maxSeiten=${maxSeiten} erreicht`;
+    } else if (gesamt - abgeholt >= groesse) {
+      // Eine fast volle letzte Seite ist normal (die Gesamtzahl der BA ist
+      // nicht immer exakt). Fehlt mehr als eine ganze Seite, liefert die BA
+      // ab hier nichts mehr - vermutlich ihr eigener Trefferdeckel.
+      grund = `BA liefert nach Seite ${letzteSeite} keine weiteren Treffer`;
+    }
+  }
+  if (grund) {
+    protokoll(
+      `    ! UNVOLLSTÄNDIG: ${abgeholt} von ${gesamt} Stellen abgeholt (${grund}) - ` +
+        'maxSeiten in konfig.json erhöhen oder die Suche über suchbegriffe aufteilen',
+    );
+  }
+
   const stellen = markiereDualeStudien(alle);
   const markiert = stellen.filter((stelle) => stelle?.art === 'duales_studium').length;
   if (markiert > 0) {
     protokoll(`    ${markiert} duale Studien markiert (bleiben im Bestand, nicht in CSV/Excel)`);
   }
 
-  return { stellen, gesamt };
+  return { stellen, gesamt, abgeholt, vollstaendig: !grund, grund };
 }
 
 /**

@@ -126,6 +126,8 @@ export async function sammle({ argv = [], protokoll = console.log } = {}) {
 
   /** @type {any[]} */
   const stellen = [];
+  /** Suchen, die nicht alle gemeldeten Treffer geliefert haben. */
+  const unvollstaendig = [];
 
   if (typeof argumente['aus-datei'] === 'string') {
     // Offline-Modus: eine gespeicherte BA-Antwort einlesen. Nützlich zum
@@ -148,7 +150,7 @@ export async function sammle({ argv = [], protokoll = console.log } = {}) {
       for (const was of suchbegriffe) {
         protokoll(`  ${ort.wo} (+${ort.umkreis ?? konfig.standardUmkreis ?? 25} km)${was ? ` – „${was}“` : ''}`);
         try {
-          const { stellen: gefunden } = await holeAlleSeiten({
+          const { stellen: gefunden, gesamt, abgeholt, vollstaendig, grund } = await holeAlleSeiten({
             wo: ort.wo,
             umkreis: ort.umkreis ?? konfig.standardUmkreis ?? 25,
             was,
@@ -160,6 +162,9 @@ export async function sammle({ argv = [], protokoll = console.log } = {}) {
             protokoll,
           });
           stellen.push(...gefunden);
+          if (!vollstaendig) {
+            unvollstaendig.push(`${ort.wo}${was ? ` – „${was}“` : ''}: ${abgeholt} von ${gesamt} (${grund})`);
+          }
         } catch (fehler) {
           // Ein ausgefallener Ort darf den gesamten Lauf nicht kippen — der
           // Rest ist trotzdem wertvoll, und morgen läuft es wieder.
@@ -212,6 +217,12 @@ export async function sammle({ argv = [], protokoll = console.log } = {}) {
   protokoll(`Stellen abgerufen : ${bericht.gefundeneStellen}`);
   protokoll(`Betriebe gesamt   : ${bericht.betriebeNachher} (vorher ${bericht.betriebeVorher})`);
   protokoll(`Neu dazugekommen  : ${bericht.neueBetriebe} Betriebe, ${bericht.neueBerufe} Berufe, ${bericht.neueAnzeigen} Anzeigen`);
+  for (const eintrag of unvollstaendig) {
+    protokoll(`! Unvollständig    : ${eintrag}`);
+    // Als Annotation erscheint die Warnung in GitHub Actions direkt in der
+    // Übersicht des Laufs, nicht nur versteckt im Log.
+    if (process.env.GITHUB_ACTIONS) protokoll(`::warning title=Trefferdeckel::${eintrag}`);
+  }
   if (trocken) protokoll('(Trockenlauf – es wurde nichts geschrieben)');
 
   return { bestand, ereignisse, bericht };

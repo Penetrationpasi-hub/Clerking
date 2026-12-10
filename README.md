@@ -22,7 +22,7 @@ Keine Abhängigkeiten, kein `npm install` — nur Node 20 oder neuer.
 node src/sammeln.mjs --trocken   # Probelauf, schreibt nichts
 node src/sammeln.mjs             # echter Sammellauf
 npm run web                      # Liste im Browser ansehen
-npm test                         # 43 Tests
+npm test                         # 63 Tests
 ```
 
 Für die Auswertung (Grafiken, Kurzbericht) zusätzlich Python 3 mit
@@ -224,10 +224,17 @@ Datensatz.
 - **Personaldienstleister** schreiben viele Ausbildungsstellen für Dritte aus.
   Die stehen dann als Betrieb im Bestand, obwohl sie nicht selbst ausbilden.
   Beim Durchgehen der Liste auffallen lassen und in `notiz` vermerken.
-- **Trefferdeckel:** Die BA gibt pro Suche nur eine begrenzte Trefferzahl
-  aus. Wenn ein Ort mit großem Umkreis an die Grenze stößt, die Suche über
-  `suchbegriffe` in `konfig.json` in Berufsfelder zerlegen — dann läuft eine
-  Abfrage je Begriff.
+- **Trefferdeckel:** Pro Suche werden höchstens `maxSeiten` × `seitengroesse`
+  Treffer abgeholt (derzeit 60 × 100). Stuttgart mit 25 km Umkreis meldet
+  über 4.000 Treffer und lag damit über dem früheren Limit von 40 Seiten.
+  Kommt eine Suche nicht bis zur gemeldeten Gesamtzahl — Seitenlimit
+  erreicht, Fehler auf einer späteren Seite oder die BA liefert vorher nichts
+  mehr —, steht `! UNVOLLSTÄNDIG: … von …` im Log und eine gelbe
+  „Trefferdeckel"-Warnung in der Übersicht des Actions-Laufs. Die bis dahin
+  geholten Seiten bleiben dabei immer erhalten. Taucht die Warnung auf: erst
+  `maxSeiten` in `konfig.json` erhöhen; hilft das nicht (die BA liefert dann
+  ab einer festen Grenze nichts mehr), die Suche über `suchbegriffe` in
+  Berufsfelder zerlegen — dann läuft eine Abfrage je Begriff.
 - **Die API ist nicht dokumentiert zugesichert.** Basis-URL und Key sind
   dieselben, die die BA-eigene App benutzt. Ändert die BA die Feldnamen, sind
   in `stelleAusRohdaten()` schon beide bekannten Schreibweisen hinterlegt;
