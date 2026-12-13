@@ -166,8 +166,17 @@
           const zeile = document.createElement('tr');
 
           const name = document.createElement('td');
-          if (betrieb.externeUrl) {
-            name.innerHTML = `<strong><a href="${escapeHtml(betrieb.externeUrl)}" target="_blank" rel="noopener">${escapeHtml(betrieb.arbeitgeber)}</a></strong>`;
+          const sichereUrl = (() => {
+            if (!betrieb.externeUrl) return null;
+            try {
+              const u = new URL(String(betrieb.externeUrl));
+              return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : null;
+            } catch {
+              return null;
+            }
+          })();
+          if (sichereUrl) {
+            name.innerHTML = `<strong><a href="${escapeHtml(sichereUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(betrieb.arbeitgeber)}</a></strong>`;
           } else {
             name.innerHTML = `<strong>${escapeHtml(betrieb.arbeitgeber)}</strong>`;
           }
